@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NiChess</title>
+  <link rel="icon" type="image/png" href="Graphics/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css" />
+  <style>
+    :root {
+      --bg: #000000;
+      --text-primary: #f2f2f2;
+      --text-secondary: #8a8a8a;
+      --text-muted: #666666;
+      --bar-default: #d8d8d8;
+      --bar-fail: #b53028;
+      --bar-success: #2e8b3c;
+      --board-frame: #161616;
+      --board-border: #2a2a2a;
+      --highlight-green: rgba(114, 176, 67, 0.9);
+      --highlight-amber: rgba(217, 130, 43, 0.9);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 28px 44px 36px 44px;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 36px;
+    }
+
+    .brand {
+      font-size: 1.75rem;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .mode-select {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid #222;
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 300;
+      cursor: pointer;
+      outline: none;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mode-select:hover, .mode-select:focus {
+      color: var(--text-primary);
+      border-color: #444;
+    }
+
+    .mode-select option {
+      background: #111;
+      color: var(--text-primary);
+    }
+
+    /* Main 3-Column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 300px 620px 300px;
+      justify-content: space-between;
+      align-items: stretch;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    @media (max-width: 1320px) {
+      .workspace {
+        grid-template-columns: 260px 540px 260px;
+      }
+    }
+
+    @media (max-width: 1120px) {
+      body { padding: 20px; }
+      .workspace {
+        grid-template-columns: 1fr;
+        max-width: 560px;
+        gap: 32px;
+      }
+    }
+
+    /* Left Column */
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      padding-top: 12px;
+    }
+
+    .game-meta {
+      margin-bottom: 26px;
+    }
+
+    .player-white {
+      font-size: 1.35rem;
+      font-weight: 400;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .player-black {
+      font-size: 1.35rem;
+      font-weight: 300;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .event-subtitle {
+      font-size: 0.92rem;
+      font-weight: 400;
+      color: var(--text-primary);
+      margin-top: 10px;
+    }
+
+    .turn-section {
+      margin-bottom: 24px;
+      width: fit-content;
+    }
+
+    .turn-heading {
+      font-size: 2.15rem;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin: 0 0 8px 0;
+      line-height: 1.1;
+    }
+
+    .pips {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .pip {
+      height: 4px;
+      background: var(--bar-default);
+      transition: background-color 0.2s ease;
+    }
+
+    .pip.used {
+      background: var(--bar-fail);
+    }
+
+    .pip.solved {
+      background: var(--bar-success);
+    }
+
+    /* Status & Best Move Feedback */
+    .status-block {
+      margin-bottom: 26px;
+      min-height: 68px;
+    }
+
+    .status-label {
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .status-label.muted {
+      color: var(--text-secondary);
+    }
+
+    .solved-move {
+      font-size: 1.55rem;
+      font-weight: 400;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .solved-eval {
+      font-size: 1.25rem;
+      font-weight: 300;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .solved-line {
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    /* Attempt History */
+    .attempts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .attempt-item {
+      cursor: default;
+    }
+
+    .attempt-item.interactive {
+      cursor: pointer;
+    }
+
+    .attempt-item.interactive:hover .attempt-title {
+      color: var(--text-primary);
+    }
+
+    .attempt-title {
+      font-size: 1.2rem;
+      font-weight: 300;
+      color: var(--text-secondary);
+      margin-bottom: 2px;
+      transition: color 0.15s ease;
+    }
+
+    .attempt-detail {
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      line-height: 1.4;
+    }
+
+    .attempt-eval {
+      font-size: 0.9rem;
+      color: var(--text-primary);
+      line-height: 1.4;
+    }
+
+    .attempt-line {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+
+    /* Center Column: Board */
+    .center-col {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .board-frame {
+      width: 100%;
+      background: var(--board-frame);
+      border: 1px solid var(--board-border);
+      padding: 12px;
+    }
+
+    #board {
+      width: 100%;
+    }
+
+    /* Remove default chessboard.js white border */
+    .board-b72b1 {
+      border: none !important;
+    }
+
+    .highlight-best {
+      box-shadow: inset 0 0 0 3px var(--highlight-green) !important;
+    }
+
+    .highlight-wrong {
+      box-shadow: inset 0 0 0 3px var(--highlight-amber) !important;
+    }
+
+    /* Right Column */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-top: 4px;
+    }
+
+    .candidates-header {
+      font-size: 0.95rem;
+      font-weight: 400;
+      color: var(--text-primary);
+      margin: 0 0 18px 0;
+    }
+
+    .top-moves-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .candidate-item {
+      cursor: pointer;
+      padding: 4px 0;
+      border-bottom: 1px solid transparent;
+      transition: opacity 0.15s ease;
+    }
+
+    .candidate-item:hover {
+      opacity: 0.85;
+    }
+
+    .candidate-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 1.05rem;
+      font-weight: 400;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .candidate-rank {
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      margin-right: 6px;
+    }
+
+    .candidate-eval {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .candidate-line {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    /* Bottom-Right Text Actions */
+    .bottom-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 22px;
+      padding-top: 24px;
+    }
+
+    .text-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 1.25rem;
+      font-weight: 300;
+      cursor: pointer;
+      transition: color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .text-btn.reveal {
+      color: var(--text-secondary);
+    }
+
+    .text-btn.reveal:hover:not(:disabled) {
+      color: var(--text-primary);
+    }
+
+    .text-btn.next {
+      color: var(--text-primary);
+    }
+
+    .text-btn.next:hover:not(:disabled) {
+      opacity: 0.75;
+    }
+
+    .text-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <h1 class="brand">NiChess</h1>
+    <select id="modeSelect" class="mode-select" title="Position Source">
+      <option value="auto">Source: Auto</option>
+      <option value="pgn">Source: PGN</option>
+      <option value="selfplay">Source: Engine</option>
+    </select>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar -->
+    <section class="left-col">
+      <div class="game-meta">
+        <div class="player-white" id="whiteName">Loading...</div>
+        <div class="player-black" id="blackName">&nbsp;</div>
+        <div class="event-subtitle" id="eventSubtitle">&nbsp;</div>
+      </div>
+
+      <div class="turn-section">
+        <h2 class="turn-heading" id="turnText">White to Move</h2>
+        <div class="pips" id="pips">
+          <div class="pip"></div>
+          <div class="pip"></div>
+          <div class="pip"></div>
+          <div class="pip"></div>
+          <div class="pip"></div>
+        </div>
+      </div>
+
+      <div class="status-block" id="statusBlock">
+        <div class="status-label muted">Analyzing position...</div>
+      </div>
+
+      <div class="attempts-list" id="attemptHistory"></div>
+    </section>
+
+    <!-- Center Chessboard -->
+    <section class="center-col">
+      <div class="board-frame" id="boardFrame">
+        <div id="board"></div>
+      </div>
+    </section>
+
+    <!-- Right Sidebar -->
+    <section class="right-col">
+      <div>
+        <h3 class="candidates-header">Stockfish's Top 5 Candidates Moves</h3>
+        <div class="top-moves-list" id="topMovesContainer"></div>
+      </div>
+
+      <div class="bottom-actions">
+        <button class="text-btn reveal" id="revealBtn">Reveal</button>
+        <button class="text-btn next" id="newPosBtn">Next</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+  <script>
+    let board = null;
+    let game = new Chess();
+    let currentFen = "";
+    let currentTurn = "white";
+    let legalMoves = new Set();
+    let attempts = 0;
+    let wrongAttempts = [];
+    let locked = false;
+
+    function clearHighlights() {
+      $('#board .square-55d63').removeClass('highlight-best highlight-wrong');
+    }
+
+    function highlightMove(uci, className = 'highlight-best') {
+      if (!uci || uci.length < 4) return;
+      const from = uci.slice(0, 2);
+      const to = uci.slice(2, 4);
+      $(`#board .square-${from}`).addClass(className);
+      $(`#board .square-${to}`).addClass(className);
+    }
+
+    function updatePips(solved = false) {
+      const pips = document.querySelectorAll('#pips .pip');
+      pips.forEach((pip, idx) => {
+        pip.className = 'pip';
+        if (solved && idx === attempts - 1) {
+          pip.classList.add('solved');
+        } else if (idx < attempts) {
+          pip.classList.add('used');
+        }
+      });
+    }
+
+    function renderAttemptHistory(roundOver = false) {
+      const hist = document.getElementById('attemptHistory');
+      hist.innerHTML = '';
+      if (wrongAttempts.length === 0) return;
+
+      wrongAttempts.forEach(item => {
+        const div = document.createElement('div');
+        div.className = roundOver ? 'attempt-item interactive' : 'attempt-item';
+        div.innerHTML = `
+          <div class="attempt-title">Attempt ${item.attempt}</div>
+          <div class="attempt-detail">${item.san} — ${item.verdict}</div>
+          <div class="attempt-eval">${item.eval}</div>
+          ${roundOver && item.line ? `<div class="attempt-line">${item.line}</div>` : ''}
+        `;
+
+        if (roundOver) {
+          div.addEventListener('mouseenter', () => {
+            clearHighlights();
+            highlightMove(item.uci, 'highlight-wrong');
+          });
+        }
+        hist.appendChild(div);
+      });
+    }
+
+    function renderTopMoves(topMoves) {
+      const container = document.getElementById('topMovesContainer');
+      container.innerHTML = '';
+      topMoves.forEach((m, i) => {
+        const item = document.createElement('div');
+        item.className = 'candidate-item';
+        item.innerHTML = `
+          <div class="candidate-top">
+            <span><span class="candidate-rank">#${i + 1}</span>${m.san}</span>
+            <span class="candidate-eval">${m.eval_str}</span>
+          </div>
+          <div class="candidate-line">${m.line}</div>
+        `;
+        item.addEventListener('mouseenter', () => {
+          clearHighlights();
+          highlightMove(m.uci, 'highlight-best');
+        });
+        container.appendChild(item);
+      });
+
+      if (topMoves.length > 0) {
+        clearHighlights();
+        highlightMove(topMoves[0].uci, 'highlight-best');
+      }
+    }
+
+    async function loadNewPosition() {
+      locked = true;
+      attempts = 0;
+      wrongAttempts = [];
+      legalMoves.clear();
+      clearHighlights();
+      updatePips(false);
+      document.getElementById('attemptHistory').innerHTML = '';
+      document.getElementById('topMovesContainer').innerHTML = '';
+      document.getElementById('revealBtn').disabled = true;
+
+      const statusBlock = document.getElementById('statusBlock');
+      statusBlock.innerHTML = `<div class="status-label muted">Generating position...</div>`;
+
+      const mode = document.getElementById('modeSelect').value;
+      try {
+        const res = await fetch(`/api/position?mode=${mode}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed to load position');
+
+        currentFen = data.fen;
+        currentTurn = data.turn;
+        legalMoves = new Set(data.legal_moves || []);
+        game.load(currentFen);
+
+        board.orientation(data.turn);
+        board.position(currentFen, false);
+
+        document.getElementById('whiteName').textContent = data.white || 'Unknown';
+        document.getElementById('blackName').textContent = data.black || 'Unknown';
+        document.getElementById('eventSubtitle').textContent = data.subtitle || '';
+        document.getElementById('turnText').textContent =
+          data.turn === 'white' ? 'White to Move' : 'Black to Move';
+
+        statusBlock.innerHTML = `<div class="status-label muted">Find a strong move</div>`;
+        document.getElementById('revealBtn').disabled = false;
+        locked = false;
+      } catch (err) {
+        statusBlock.innerHTML = `<div class="status-label">Error: ${err.message}</div>`;
+      }
+    }
+
+    function onDragStart(source, piece) {
+      if (locked || legalMoves.size === 0) return false;
+      if ((currentTurn === 'white' && piece.startsWith('b')) ||
+          (currentTurn === 'black' && piece.startsWith('w'))) {
+        return false;
+      }
+    }
+
+    async function onDrop(source, target) {
+      if (locked || source === target) return 'snapback';
+
+      // Verify against backend's exact legal move list (handles normal moves & promotions)
+      const baseUci = source + target;
+      let matchedUci = null;
+      if (legalMoves.has(baseUci)) {
+        matchedUci = baseUci;
+      } else if (legalMoves.has(baseUci + 'q')) {
+        matchedUci = baseUci + 'q';
+      }
+
+      if (!matchedUci) {
+        return 'snapback';
+      }
+
+      // Sync local chess.js instance if valid, and extract SAN label
+      game.load(currentFen);
+      const moveObj = game.move({
+        from: source,
+        to: target,
+        promotion: matchedUci.length === 5 ? matchedUci[4] : undefined
+      });
+      const moveSan = moveObj ? moveObj.san : matchedUci;
+
+      locked = true;
+      attempts += 1;
+
+      const statusBlock = document.getElementById('statusBlock');
+      statusBlock.innerHTML = `<div class="status-label muted">Evaluating ${moveSan}...</div>`;
+
+      try {
+        const res = await fetch('/api/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fen: currentFen,
+            move_uci: matchedUci,
+            attempt: attempts
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Evaluation failed');
+
+        if (data.success) {
+          updatePips(true);
+          document.getElementById('revealBtn').disabled = true;
+          statusBlock.innerHTML = `
+            <div class="status-label">${data.verdict}</div>
+            <div class="solved-move">${data.user_san} <span class="solved-eval">${data.user_eval}</span></div>
+            <div class="solved-line">${data.user_line}</div>
+          `;
+          renderAttemptHistory(true);
+          renderTopMoves(data.top_moves);
+        } else {
+          game.load(currentFen);
+          board.position(currentFen, false);
+          updatePips(false);
+
+          const cleanVerdict = data.verdict.replace(/\s*\(\d+\s*CPL\)/i, '');
+
+          wrongAttempts.push({
+            attempt: attempts,
+            uci: matchedUci,
+            san: data.user_san,
+            verdict: cleanVerdict,
+            eval: data.user_eval,
+            line: data.user_line
+          });
+
+          if (data.reveal) {
+            document.getElementById('revealBtn').disabled = true;
+            statusBlock.innerHTML = `<div class="status-label">Out of attempts</div>`;
+            renderAttemptHistory(true);
+            renderTopMoves(data.top_moves);
+          } else {
+            statusBlock.innerHTML = `<div class="status-label muted">${5 - attempts} attempts left</div>`;
+            renderAttemptHistory(false);
+            locked = false;
+          }
+        }
+      } catch (err) {
+        attempts = Math.max(0, attempts - 1);
+        game.load(currentFen);
+        board.position(currentFen, false);
+        statusBlock.innerHTML = `<div class="status-label">Error: ${err.message}</div>`;
+        locked = false;
+      }
+    }
+
+    function onSnapEnd() {
+      if (game.fen()) {
+        board.position(game.fen(), false);
+      }
+    }
+
+    document.getElementById('newPosBtn').addEventListener('click', loadNewPosition);
+    document.getElementById('modeSelect').addEventListener('change', loadNewPosition);
+
+    document.getElementById('revealBtn').addEventListener('click', async () => {
+      if (!currentFen || locked) return;
+      locked = true;
+      document.getElementById('revealBtn').disabled = true;
+
+      const statusBlock = document.getElementById('statusBlock');
+      statusBlock.innerHTML = `<div class="status-label muted">Revealing moves...</div>`;
+
+      const res = await fetch(`/api/reveal?fen=${encodeURIComponent(currentFen)}`, { method: 'POST' });
+      const data = await res.json();
+
+      if (data.top_moves && data.top_moves.length > 0) {
+        const best = data.top_moves[0];
+        statusBlock.innerHTML = `
+          <div class="status-label">Top Engine Move!</div>
+          <div class="solved-move">${best.san} <span class="solved-eval">${best.eval_str}</span></div>
+          <div class="solved-line">${best.line}</div>
+        `;
+      }
+      renderAttemptHistory(true);
+      renderTopMoves(data.top_moves || []);
+    });
+
+    board = Chessboard('board', {
+      draggable: true,
+      position: 'start',
+      pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
+      onDragStart: onDragStart,
+      onDrop: onDrop,
+      onSnapEnd: onSnapEnd
+    });
+
+    window.addEventListener('resize', () => board.resize());
+
+    loadNewPosition();
+  </script>
+</body>
+</html>
